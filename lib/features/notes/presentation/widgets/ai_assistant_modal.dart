@@ -1,0 +1,238 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/note_bloc.dart';
+import '../bloc/note_event.dart';
+import '../bloc/note_state.dart';
+
+class AiAssistantModal extends StatefulWidget {
+  final String currentContent;
+  final Function(String result, bool isTitle) onApplyResult;
+
+  const AiAssistantModal({
+    super.key,
+    required this.currentContent,
+    required this.onApplyResult,
+  });
+
+  @override
+  State<AiAssistantModal> createState() => _AiAssistantModalState();
+}
+
+class _AiAssistantModalState extends State<AiAssistantModal> {
+  final TextEditingController _questionController = TextEditingController();
+  bool _isTitleAction = false;
+
+  @override
+  void dispose() {
+    _questionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+        left: 16,
+        right: 16,
+        top: 16,
+      ),
+      child: BlocConsumer<NoteBloc, NoteState>(
+        listenWhen: (previous, current) => previous.aiStatus != current.aiStatus,
+        listener: (context, state) {
+          if (state.aiStatus == AiStatus.error && state.aiErrorMessage != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.aiErrorMessage!),
+                backgroundColor: theme.colorScheme.error,
+              ),
+            );
+          }
+        },
+        builder: (context, state) {
+          final isLoading = state.aiStatus == AiStatus.loading;
+          final hasResult = state.aiStatus == AiStatus.success && state.aiResult != null;
+
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Handle bar
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.disabledColor.withOpacity(0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Judul Modal
+                Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: theme.colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Gemini AI Assistant',
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Pilihan Tombol Aksi AI
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _buildAiButton(
+                      context: context,
+                      icon: Icons.title,
+                      label: 'Auto-Title',
+                      onPressed: isLoading ? null : () {
+                        setState(() => _isTitleAction = true);
+                        context.read<NoteBloc>().add(TriggerAiTitleEvent(widget.currentContent));
+                      },
+                    ),
+                    _buildAiButton(
+                      context: context,
+                      icon: Icons.summarize_outlined,
+                      label: 'Rangkum Catatan',
+                      onPressed: isLoading ? null : () {
+                        setState(() => _isTitleAction = false);
+                        context.read<NoteBloc>().add(TriggerAiSummarizeEvent(widget.currentContent));
+                      },
+                    ),
+                    _buildAiButton(
+                      context: context,
+                      icon: Icons.auto_fix_high_outlined,
+                      label: 'Rapikan Teks',
+                      onPressed: isLoading ? null : () {
+                        setState(() => _isTitleAction = false);
+                        context.read<NoteBloc>().add(TriggerAiPolishEvent(widget.currentContent));
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Input Ask AI (Tanya Jawab Konteks)
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _questionController,
+                        decoration: InputDecoration(
+                          hintText: 'Tanya sesuatu tentang catatan ini...',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          isDense: true,
+                        ),
+                        enabled: !isLoading,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: isLoading ? null : () {
+                        if (_questionController.text.trim().isNotEmpty) {
+                          setState(() => _isTitleAction = false);
+                          context.read<NoteBloc>().add(
+                            TriggerAiAskEvent(widget.currentContent, _questionController.text),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.send, size: 18),
+                      tooltip: 'Kirim Pertanyaan',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Area Loading
+                if (isLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          CircularProgressIndicator(),
+                          SizedBox(height: 12),
+                          Text('Gemini sedang berpikir...'),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                // Area Hasil Output AI
+                if (hasResult && !isLoading) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: theme.colorScheme.primary.withOpacity(0.3)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Hasil AI:',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          state.aiResult!,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Tombol Terapkan Hasil ke Editor
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      widget.onApplyResult(state.aiResult!, _isTitleAction);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.check),
+                    label: Text(_isTitleAction ? 'Gunakan sebagai Judul' : 'Sisipkan ke Catatan'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildAiButton({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+  }) {
+    return ActionChip(
+      avatar: Icon(icon, size: 16),
+      label: Text(label),
+      onPressed: onPressed,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    );
+  }
+}

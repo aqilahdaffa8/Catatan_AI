@@ -1,0 +1,188 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../domain/repositories/note_repository.dart';
+import 'note_event.dart';
+import 'note_state.dart';
+
+class NoteBloc extends Bloc<NoteEvent, NoteState> {
+  final NoteRepository repository;
+
+  NoteBloc({required this.repository}) : super(const NoteState()) {
+    // Register event handlers
+    on<LoadNotesEvent>(_onLoadNotes);
+    on<SaveNoteEvent>(_onSaveNote);
+    on<DeleteNoteEvent>(_onDeleteNote);
+    on<TogglePinNoteEvent>(_onTogglePinNote);
+    on<SearchNotesEvent>(_onSearchNotes);
+    on<ImportFileEvent>(_onImportFile);
+    on<ExportFileEvent>(_onExportFile);
+    on<ShareNoteEvent>(_onShareNote);
+    on<TriggerAiTitleEvent>(_onTriggerAiTitle);
+    on<TriggerAiSummarizeEvent>(_onTriggerAiSummarize);
+    on<TriggerAiPolishEvent>(_onTriggerAiPolish);
+    on<TriggerAiAskEvent>(_onTriggerAiAsk);
+  }
+
+  // --- CRUD HANDLERS ---
+  Future<void> _onLoadNotes(LoadNotesEvent event, Emitter<NoteState> emit) async {
+    emit(state.copyWith(status: NoteStatus.loading, clearMessages: true));
+    try {
+      final notes = await repository.getNotes();
+      emit(state.copyWith(
+        status: NoteStatus.success,
+        notes: notes,
+        filteredNotes: notes,
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        status: NoteStatus.error,
+        errorMessage: e.toString(),
+      ));
+    }
+  }
+
+  Future<void> _onSaveNote(SaveNoteEvent event, Emitter<NoteState> emit) async {
+    try {
+      await repository.saveNote(event.note);
+      final notes = await repository.getNotes();
+      emit(state.copyWith(
+        status: NoteStatus.success,
+        notes: notes,
+        filteredNotes: notes,
+        successMessage: 'Catatan berhasil disimpan!',
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        status: NoteStatus.error,
+        errorMessage: 'Gagal menyimpan catatan: $e',
+      ));
+    }
+  }
+
+  Future<void> _onDeleteNote(DeleteNoteEvent event, Emitter<NoteState> emit) async {
+    try {
+      await repository.deleteNote(event.id);
+      final notes = await repository.getNotes();
+      emit(state.copyWith(
+        status: NoteStatus.success,
+        notes: notes,
+        filteredNotes: notes,
+        successMessage: 'Catatan berhasil dihapus!',
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        status: NoteStatus.error,
+        errorMessage: 'Gagal menghapus catatan: $e',
+      ));
+    }
+  }
+
+  Future<void> _onTogglePinNote(TogglePinNoteEvent event, Emitter<NoteState> emit) async {
+    try {
+      final updatedNote = event.note.copyWith(isPinned: !event.note.isPinned);
+      await repository.saveNote(updatedNote);
+      final notes = await repository.getNotes();
+      emit(state.copyWith(
+        status: NoteStatus.success,
+        notes: notes,
+        filteredNotes: notes,
+      ));
+    } catch (e) {
+      emit(state.copyWith(errorMessage: 'Gagal mengubah status pin: $e'));
+    }
+  }
+
+  Future<void> _onSearchNotes(SearchNotesEvent event, Emitter<NoteState> emit) async {
+    try {
+      final results = await repository.searchNotes(event.query, tag: event.tag);
+      emit(state.copyWith(filteredNotes: results));
+    } catch (e) {
+      emit(state.copyWith(errorMessage: 'Gagal melakukan pencarian: $e'));
+    }
+  }
+
+  // --- FILE I/O HANDLERS ---
+  Future<void> _onImportFile(ImportFileEvent event, Emitter<NoteState> emit) async {
+    try {
+      final importedData = await repository.importFile();
+      if (importedData != null) {
+        emit(state.copyWith(
+          importedData: importedData,
+          successMessage: 'File berhasil diimpor ke dalam editor!',
+        ));
+      }
+    } catch (e) {
+      emit(state.copyWith(errorMessage: 'Gagal mengimpor file: $e'));
+    }
+  }
+
+  Future<void> _onExportFile(ExportFileEvent event, Emitter<NoteState> emit) async {
+    try {
+      if (event.isPdf) {
+        await repository.exportToPdf(event.note);
+      } else {
+        await repository.exportToTxt(event.note);
+      }
+      emit(state.copyWith(
+        successMessage: 'Berhasil mengekspor file ${event.isPdf ? "PDF" : "TXT"} ke penyimpanan lokal!',
+      ));
+    } catch (e) {
+      emit(state.copyWith(errorMessage: 'Gagal mengekspor file: $e'));
+    }
+  }
+
+  Future<void> _onShareNote(ShareNoteEvent event, Emitter<NoteState> emit) async {
+    try {
+      if (event.asFile) {
+        final file = event.isPdf
+            ? await repository.exportToPdf(event.note)
+            : await repository.exportToTxt(event.note);
+        await repository.shareFile(file, event.note.title);
+      } else {
+        await repository.shareText(event.note);
+      }
+    } catch (e) {
+      emit(state.copyWith(errorMessage: 'Gagal membagikan catatan: $e'));
+    }
+  }
+
+  // --- AI HANDLERS ---
+  Future<void> _onTriggerAiTitle(TriggerAiTitleEvent event, Emitter<NoteState> emit) async {
+    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
+    try {
+      final title = await repository.generateAiTitle(event.content);
+      emit(state.copyWith(aiStatus: AiStatus.success, aiResult: title));
+    } catch (e) {
+      emit(state.copyWith(aiStatus: AiStatus.error, aiErrorMessage: e.toString()));
+    }
+  }
+
+  Future<void> _onTriggerAiSummarize(TriggerAiSummarizeEvent event, Emitter<NoteState> emit) async {
+    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
+    try {
+      final summary = await repository.summarizeAiNote(event.content);
+      emit(state.copyWith(aiStatus: AiStatus.success, aiResult: summary));
+    } catch (e) {
+      emit(state.copyWith(aiStatus: AiStatus.error, aiErrorMessage: e.toString()));
+    }
+  }
+
+  Future<void> _onTriggerAiPolish(TriggerAiPolishEvent event, Emitter<NoteState> emit) async {
+    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
+    try {
+      final polishedText = await repository.polishAiText(event.content);
+      emit(state.copyWith(aiStatus: AiStatus.success, aiResult: polishedText));
+    } catch (e) {
+      emit(state.copyWith(aiStatus: AiStatus.error, aiErrorMessage: e.toString()));
+    }
+  }
+
+  Future<void> _onTriggerAiAsk(TriggerAiAskEvent event, Emitter<NoteState> emit) async {
+    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
+    try {
+      final answer = await repository.askAiQuestion(event.content, event.question);
+      emit(state.copyWith(aiStatus: AiStatus.success, aiResult: answer));
+    } catch (e) {
+      emit(state.copyWith(aiStatus: AiStatus.error, aiErrorMessage: e.toString()));
+    }
+  }
+}

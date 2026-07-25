@@ -1,0 +1,59 @@
+name: ai_offline_notepad
+description: "An offline-first AI-powered notepad with file import & export capabilities using Clean Architecture."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management & Architecture
+  flutter_bloc: ^8.1.4
+  equatable: ^2.0.5
+  get_it: ^7.6.8 # Service Locator / Dependency Injection
+
+  # Environment Variables
+  flutter_dotenv: ^5.2.1
+
+  # Local Database (Offline-First)
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  uuid: ^4.3.3
+
+  # AI Integration
+  google_generative_ai: ^0.4.3
+
+  # File I/O, PDF & Sharing
+  file_picker: ^10.3.4
+  pdf: ^3.10.8
+  path_provider: ^2.1.2
+  share_plus: ^11.1.0
+
+  # Utilities & Styling
+  intl: ^0.19.0
+  cupertino_icons: ^1.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+  
+  # Code Generators untuk Hive TypeAdapter
+  build_runner: ^2.4.8
+  hive_generator: ^2.0.1
+
+  # Splash Screen
+  flutter_native_splash: ^2.4.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - .env
+    - assets/splash/
+
+  # Silakan tambahkan bagian assets di bawah ini nanti jika kita membutuhkan aset grafis lokal
+  # assets:
+  #   - assets/icons/

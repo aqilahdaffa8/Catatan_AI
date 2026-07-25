@@ -1,0 +1,262 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:uuid/uuid.dart';
+import '../../data/models/note_model.dart';
+import '../bloc/note_bloc.dart';
+import '../bloc/note_event.dart';
+import '../widgets/ai_assistant_modal.dart';
+
+class NoteEditorPage extends StatefulWidget {
+  final NoteModel? note;
+  final Map<String, String>? importedData;
+
+  const NoteEditorPage({super.key, this.note, this.importedData});
+
+  @override
+  State<NoteEditorPage> createState() => _NoteEditorPageState();
+}
+
+class _NoteEditorPageState extends State<NoteEditorPage> {
+  late TextEditingController _titleController;
+  late TextEditingController _contentController;
+  late TextEditingController _tagsController;
+  bool _isPinned = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Gunakan data dari note yang ada, atau dari file yang diimpor, atau buat baru
+    final initialTitle = widget.note?.title ?? widget.importedData?['title'] ?? '';
+    final initialContent = widget.note?.content ?? widget.importedData?['content'] ?? '';
+    final initialTags = widget.note?.tags.join(', ') ?? '';
+
+    _titleController = TextEditingController(text: initialTitle);
+    _contentController = TextEditingController(text: initialContent);
+    _tagsController = TextEditingController(text: initialTags);
+    _isPinned = widget.note?.isPinned ?? false;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _contentController.dispose();
+    _tagsController.dispose();
+    super.dispose();
+  }
+
+  void _saveNote() {
+    final title = _titleController.text.trim();
+    final content = _contentController.text.trim();
+    final tagsString = _tagsController.text.trim();
+
+    // Jangan simpan jika keduanya kosong
+    if (title.isEmpty && content.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
+
+    final tags = tagsString.isEmpty
+        ? <String>[]
+        : tagsString.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+
+    final now = DateTime.now();
+    final newNote = NoteModel(
+      id: widget.note?.id ?? const Uuid().v4(),
+      title: title,
+      content: content,
+      createdAt: widget.note?.createdAt ?? now,
+      updatedAt: now,
+      tags: tags,
+      isPinned: _isPinned,
+    );
+
+    context.read<NoteBloc>().add(SaveNoteEvent(newNote));
+    Navigator.pop(context);
+  }
+
+  void _openAiAssistant() {
+    if (_contentController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tulis beberapa kalimat terlebih dahulu agar AI bisa bekerja!')),
+      );
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => AiAssistantModal(
+        currentContent: _contentController.text,
+        onApplyResult: (result, isTitle) {
+          setState(() {
+            if (isTitle) {
+              _titleController.text = result;
+            } else {
+              // Jika bukan judul (rangkuman atau rapikan teks), sisipkan/gantikan isi editor
+              _contentController.text = result;
+            }
+          });
+        },
+      ),
+    );
+  }
+
+  void _showExportOptions() {
+    if (widget.note == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Simpan catatan terlebih dahulu sebelum melakukan ekspor file.')),
+      );
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf),
+              title: const Text('Export sebagai PDF'),
+              subtitle: const Text('Simpan file PDF berformat rapi ke penyimpanan lokal'),
+              onTap: () {
+                Navigator.pop(ctx);
+                context.read<NoteBloc>().add(ExportFileEvent(widget.note!, isPdf: true));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.description),
+              title: const Text('Export sebagai TXT'),
+              subtitle: const Text('Simpan teks polos dengan metadata ke penyimpanan lokal'),
+              onTap: () {
+                Navigator.pop(ctx);
+                context.read<NoteBloc>().add(ExportFileEvent(widget.note!, isPdf: false));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.note == null ? 'Catatan Baru' : 'Edit Catatan'),
+        actions: [
+          // Tombol Pin
+          IconButton(
+            icon: Icon(_isPinned ? Icons.push_pin : Icons.push_pin_outlined),
+            color: _isPinned ? theme.colorScheme.primary : null,
+            tooltip: _isPinned ? 'Lepas Pin' : 'Pin Catatan',
+            onPressed: () => setState(() => _isPinned = !_isPinned),
+          ),
+          // Tombol Export (Muncul jika catatan sudah pernah disimpan)
+          if (widget.note != null)
+            IconButton(
+              icon: const Icon(Icons.file_download_outlined),
+              tooltip: 'Export File (PDF/TXT)',
+              onPressed: _showExportOptions,
+            ),
+          // Tombol Simpan
+          IconButton(
+            icon: const Icon(Icons.check),
+            color: theme.colorScheme.primary,
+            tooltip: 'Simpan',
+            onPressed: _saveNote,
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Area Form Editor
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Input Judul
+                  TextField(
+                    controller: _titleController,
+                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(
+                      hintText: 'Judul Catatan...',
+                      border: InputBorder.none,
+                    ),
+                    maxLines: null,
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Input Tags (Comma Separated)
+                  TextField(
+                    controller: _tagsController,
+                    style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary),
+                    decoration: InputDecoration(
+                      hintText: '#tag1, #tag2, #ide (pisahkan dengan koma)',
+                      hintStyle: TextStyle(color: theme.disabledColor),
+                      border: InputBorder.none,
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.tag, size: 16),
+                      prefixIconConstraints: const BoxConstraints(minWidth: 24, maxHeight: 24),
+                    ),
+                  ),
+                  const Divider(height: 24),
+
+                  // Input Isi Catatan
+                  TextField(
+                    controller: _contentController,
+                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
+                    decoration: const InputDecoration(
+                      hintText: 'Mulai mengetik catatan atau ketuk ikon AI di bawah untuk bantuan...',
+                      border: InputBorder.none,
+                    ),
+                    maxLines: null,
+                    keyboardType: TextInputType.multiline,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Bottom Bar AI Assistant
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceVariant.withOpacity(0.4),
+              border: Border(top: BorderSide(color: theme.dividerColor.withOpacity(0.1))),
+            ),
+            child: SafeArea(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Tombol Pemicu AI
+                  FilledButton.tonalIcon(
+                    onPressed: _openAiAssistant,
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    label: const Text('Gemini AI Assistant'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    ),
+                  ),
+                  Text(
+                    '${_contentController.text.length} karakter',
+                    style: theme.textTheme.labelSmall?.copyWith(color: theme.disabledColor),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
