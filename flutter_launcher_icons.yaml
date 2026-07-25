@@ -1,0 +1,12 @@
+flutter_launcher_icons:
+  android: true
+  ios: true
+
+  # Ikon dasar (solid background) — dipakai untuk iOS & Android versi lama
+  image_path: "assets/icon/icon.png"
+
+  # Adaptive icon untuk Android 8.0+ (background ungu solid + logo sebagai foreground)
+  adaptive_icon_background: "#673AB7"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+
+  min_sdk_android: 21
