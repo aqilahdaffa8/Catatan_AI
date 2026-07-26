@@ -1,7 +1,7 @@
 # 📝 AI Offline Notepad
 
 Aplikasi catatan **offline-first** berbasis Flutter dengan integrasi AI (Google Gemini) untuk membantu membuat judul otomatis, merangkum, merapikan teks, dan tanya-jawab berdasarkan isi catatan — dibangun dengan **Clean Architecture**.
-[![Download APK](https://img.shields.io/badge/Download-APK-brightgreen?style=for-the-badge&logo=android)](https://github.com/aqilahdaffa8/ai_offline_notepad/releases/download/v1.0.0/app-release.apk)
+📱 **[Klik di sini untuk mendownload APK (v1.0.0)](https://github.com/aqilahdaffa8/ai_offline_notepad/releases/download/v1.0.0/app-release.apk)**
 
 ---
 
