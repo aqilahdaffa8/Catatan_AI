@@ -129,6 +129,3 @@ Pull request dipersilakan. Untuk perubahan besar, buka issue terlebih dahulu unt
 
 ---
 
-## 📄 Lisensi
-
-Belum ditentukan — tambahkan file `LICENSE` sesuai kebutuhan (MIT, Apache 2.0, dll).
