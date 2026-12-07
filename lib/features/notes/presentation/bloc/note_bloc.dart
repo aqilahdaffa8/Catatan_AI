@@ -9,6 +9,7 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
   NoteBloc({required this.repository}) : super(const NoteState()) {
     // Register event handlers
     on<LoadNotesEvent>(_onLoadNotes);
+    on<ClearTransientStateEvent>(_onClearTransientState);
     on<SaveNoteEvent>(_onSaveNote);
     on<DeleteNoteEvent>(_onDeleteNote);
     on<TogglePinNoteEvent>(_onTogglePinNote);
@@ -16,11 +17,16 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
     on<ImportFileEvent>(_onImportFile);
     on<ExportFileEvent>(_onExportFile);
     on<ShareNoteEvent>(_onShareNote);
+    on<ResetAiStateEvent>(_onResetAiState);
     on<TriggerAiTitleEvent>(_onTriggerAiTitle);
     on<TriggerAiSummarizeEvent>(_onTriggerAiSummarize);
     on<TriggerAiPolishEvent>(_onTriggerAiPolish);
     on<TriggerAiAskEvent>(_onTriggerAiAsk);
   }
+
+  /// ID permintaan AI terakhir. Dipakai agar respons lama yang datang
+  /// terlambat tidak menimpa state AI yang lebih baru.
+  int _aiRequestId = 0;
 
   // --- CRUD HANDLERS ---
   Future<void> _onLoadNotes(LoadNotesEvent event, Emitter<NoteState> emit) async {
@@ -38,6 +44,13 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
         errorMessage: e.toString(),
       ));
     }
+  }
+
+  void _onClearTransientState(
+    ClearTransientStateEvent event,
+    Emitter<NoteState> emit,
+  ) {
+    emit(state.copyWith(clearMessages: true, clearImportedData: true));
   }
 
   Future<void> _onSaveNote(SaveNoteEvent event, Emitter<NoteState> emit) async {
@@ -146,42 +159,64 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
   }
 
   // --- AI HANDLERS ---
+  void _onResetAiState(ResetAiStateEvent event, Emitter<NoteState> emit) {
+    // Invalidasi respons AI yang mungkin masih berjalan.
+    _aiRequestId++;
+    emit(state.copyWith(
+      aiStatus: AiStatus.idle,
+      clearAiResult: true,
+      clearAiError: true,
+    ));
+  }
+
   Future<void> _onTriggerAiTitle(TriggerAiTitleEvent event, Emitter<NoteState> emit) async {
+    final requestId = ++_aiRequestId;
     emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
     try {
       final title = await repository.generateAiTitle(event.content);
+      if (requestId != _aiRequestId) return;
       emit(state.copyWith(aiStatus: AiStatus.success, aiResult: title));
     } catch (e) {
+      if (requestId != _aiRequestId) return;
       emit(state.copyWith(aiStatus: AiStatus.error, aiErrorMessage: e.toString()));
     }
   }
 
   Future<void> _onTriggerAiSummarize(TriggerAiSummarizeEvent event, Emitter<NoteState> emit) async {
+    final requestId = ++_aiRequestId;
     emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
     try {
       final summary = await repository.summarizeAiNote(event.content);
+      if (requestId != _aiRequestId) return;
       emit(state.copyWith(aiStatus: AiStatus.success, aiResult: summary));
     } catch (e) {
+      if (requestId != _aiRequestId) return;
       emit(state.copyWith(aiStatus: AiStatus.error, aiErrorMessage: e.toString()));
     }
   }
 
   Future<void> _onTriggerAiPolish(TriggerAiPolishEvent event, Emitter<NoteState> emit) async {
+    final requestId = ++_aiRequestId;
     emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
     try {
       final polishedText = await repository.polishAiText(event.content);
+      if (requestId != _aiRequestId) return;
       emit(state.copyWith(aiStatus: AiStatus.success, aiResult: polishedText));
     } catch (e) {
+      if (requestId != _aiRequestId) return;
       emit(state.copyWith(aiStatus: AiStatus.error, aiErrorMessage: e.toString()));
     }
   }
 
   Future<void> _onTriggerAiAsk(TriggerAiAskEvent event, Emitter<NoteState> emit) async {
+    final requestId = ++_aiRequestId;
     emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
     try {
       final answer = await repository.askAiQuestion(event.content, event.question);
+      if (requestId != _aiRequestId) return;
       emit(state.copyWith(aiStatus: AiStatus.success, aiResult: answer));
     } catch (e) {
+      if (requestId != _aiRequestId) return;
       emit(state.copyWith(aiStatus: AiStatus.error, aiErrorMessage: e.toString()));
     }
   }

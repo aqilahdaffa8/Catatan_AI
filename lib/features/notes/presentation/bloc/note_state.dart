@@ -43,6 +43,7 @@ class NoteState extends Equatable {
     Map<String, String>? importedData,
     bool clearMessages = false,
     bool clearAiResult = false,
+    bool clearAiError = false,
     bool clearImportedData = false,
   }) {
     return NoteState(
@@ -53,7 +54,9 @@ class NoteState extends Equatable {
       successMessage: clearMessages ? null : (successMessage ?? this.successMessage),
       aiStatus: aiStatus ?? this.aiStatus,
       aiResult: clearAiResult ? null : (aiResult ?? this.aiResult),
-      aiErrorMessage: clearMessages ? null : (aiErrorMessage ?? this.aiErrorMessage),
+      aiErrorMessage: clearMessages || clearAiError
+          ? null
+          : (aiErrorMessage ?? this.aiErrorMessage),
       importedData: clearImportedData ? null : (importedData ?? this.importedData),
     );
   }

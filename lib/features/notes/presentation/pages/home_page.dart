@@ -17,6 +17,10 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final TextEditingController _searchController = TextEditingController();
 
+  /// Data import yang sudah pernah ditangani, untuk mencegah navigasi ganda
+  /// saat state lain (misal snackbar) ikut berubah.
+  Map<String, String>? _handledImportedData;
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -59,6 +63,8 @@ class _HomePageState extends State<HomePage> {
       ),
       body: BlocConsumer<NoteBloc, NoteState>(
         listener: (context, state) {
+          var handled = false;
+
           // Tangani Pesan Sukses atau Error
           if (state.errorMessage != null) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -67,6 +73,7 @@ class _HomePageState extends State<HomePage> {
                 backgroundColor: theme.colorScheme.error,
               ),
             );
+            handled = true;
           } else if (state.successMessage != null) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -74,11 +81,22 @@ class _HomePageState extends State<HomePage> {
                 backgroundColor: theme.colorScheme.primary,
               ),
             );
+            handled = true;
           }
 
           // Tangani navigasi otomatis setelah sukses Import File
-          if (state.importedData != null) {
-            _navigateToEditor(null, state.importedData);
+          final importedData = state.importedData;
+          if (importedData != null &&
+              !identical(importedData, _handledImportedData)) {
+            _handledImportedData = importedData;
+            _navigateToEditor(null, importedData);
+            handled = true;
+          }
+
+          // Bersihkan pesan & data import sekali pakai agar tidak
+          // memicu snackbar/navigasi berulang pada perubahan state berikutnya.
+          if (handled) {
+            context.read<NoteBloc>().add(ClearTransientStateEvent());
           }
         },
         builder: (context, state) {

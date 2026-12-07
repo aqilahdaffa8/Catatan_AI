@@ -82,6 +82,10 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
       return;
     }
 
+    // Selalu mulai dari state AI yang bersih agar hasil dari catatan
+    // sebelumnya tidak ikut tampil di modal ini.
+    context.read<NoteBloc>().add(ResetAiStateEvent());
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -104,8 +108,33 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     );
   }
 
+  /// Membuat NoteModel dari isi editor saat ini, sehingga export/share
+  /// selalu memakai data terbaru meskipun catatan belum disimpan.
+  NoteModel? _buildNoteFromEditor() {
+    final existing = widget.note;
+    if (existing == null) return null;
+
+    final tagsString = _tagsController.text.trim();
+    final tags = tagsString.isEmpty
+        ? <String>[]
+        : tagsString
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+
+    return existing.copyWith(
+      title: _titleController.text.trim(),
+      content: _contentController.text.trim(),
+      tags: tags,
+      isPinned: _isPinned,
+      updatedAt: DateTime.now(),
+    );
+  }
+
   void _showExportOptions() {
-    if (widget.note == null) {
+    final note = _buildNoteFromEditor();
+    if (note == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Simpan catatan terlebih dahulu sebelum melakukan ekspor file.')),
       );
@@ -125,7 +154,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
               subtitle: const Text('Simpan file PDF berformat rapi ke penyimpanan lokal'),
               onTap: () {
                 Navigator.pop(ctx);
-                context.read<NoteBloc>().add(ExportFileEvent(widget.note!, isPdf: true));
+                context.read<NoteBloc>().add(ExportFileEvent(note, isPdf: true));
               },
             ),
             ListTile(
@@ -134,7 +163,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
               subtitle: const Text('Simpan teks polos dengan metadata ke penyimpanan lokal'),
               onTap: () {
                 Navigator.pop(ctx);
-                context.read<NoteBloc>().add(ExportFileEvent(widget.note!, isPdf: false));
+                context.read<NoteBloc>().add(ExportFileEvent(note, isPdf: false));
               },
             ),
           ],

@@ -11,6 +11,10 @@ abstract class NoteEvent extends Equatable {
 // --- HIVE & CRUD EVENTS ---
 class LoadNotesEvent extends NoteEvent {}
 
+/// Membersihkan pesan sementara (snackbar) dan data hasil import setelah
+/// keduanya selesai ditangani oleh UI.
+class ClearTransientStateEvent extends NoteEvent {}
+
 class SaveNoteEvent extends NoteEvent {
   final NoteModel note;
   const SaveNoteEvent(this.note);
@@ -99,3 +103,7 @@ class TriggerAiAskEvent extends NoteEvent {
   @override
   List<Object?> get props => [content, question];
 }
+
+/// Mengosongkan state AI agar hasil dari catatan sebelumnya tidak ikut
+/// terbawa saat modal AI dibuka kembali.
+class ResetAiStateEvent extends NoteEvent {}
