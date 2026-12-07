@@ -13,6 +13,8 @@ abstract class NoteRepository {
   Future<Map<String, String>?> importFile();
   Future<File> exportToTxt(NoteModel note);
   Future<File> exportToPdf(NoteModel note);
+  Future<String?> saveNoteAsTxt(NoteModel note);
+  Future<String?> saveNoteAsPdf(NoteModel note);
   Future<void> shareFile(File file, String title);
   Future<void> shareText(NoteModel note);
 

@@ -42,6 +42,14 @@ class NoteRepositoryImpl implements NoteRepository {
   Future<File> exportToPdf(NoteModel note) => fileDataSource.exportToPdf(note);
 
   @override
+  Future<String?> saveNoteAsTxt(NoteModel note) =>
+      fileDataSource.saveNoteAsTxt(note);
+
+  @override
+  Future<String?> saveNoteAsPdf(NoteModel note) =>
+      fileDataSource.saveNoteAsPdf(note);
+
+  @override
   Future<void> shareFile(File file, String title) => fileDataSource.shareNoteFile(file, title);
 
   @override

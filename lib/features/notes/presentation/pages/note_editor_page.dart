@@ -20,7 +20,15 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
   late TextEditingController _titleController;
   late TextEditingController _contentController;
   late TextEditingController _tagsController;
+  late final String _initialTitle;
+  late final String _initialContent;
+  late final String _initialTags;
+  late final bool _initialPinned;
   bool _isPinned = false;
+
+  /// Menjadi true setelah user memilih keluar/simpan, agar PopScope
+  /// mengizinkan navigasi pop berikutnya.
+  bool _canPop = false;
 
   @override
   void initState() {
@@ -34,6 +42,11 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     _contentController = TextEditingController(text: initialContent);
     _tagsController = TextEditingController(text: initialTags);
     _isPinned = widget.note?.isPinned ?? false;
+
+    _initialTitle = initialTitle;
+    _initialContent = initialContent;
+    _initialTags = initialTags;
+    _initialPinned = _isPinned;
   }
 
   @override
@@ -44,14 +57,69 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     super.dispose();
   }
 
+  bool get _hasUnsavedChanges =>
+      _titleController.text.trim() != _initialTitle.trim() ||
+      _contentController.text.trim() != _initialContent.trim() ||
+      _tagsController.text.trim() != _initialTags.trim() ||
+      _isPinned != _initialPinned;
+
+  void _popAfterFrame() {
+    if (!mounted) return;
+    setState(() => _canPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  Future<_LeaveAction?> _confirmLeave() {
+    return showDialog<_LeaveAction>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Simpan perubahan?'),
+        content: const Text('Perubahan pada catatan ini belum disimpan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, _LeaveAction.discard),
+            child: const Text('Buang'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, _LeaveAction.save),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handlePop() async {
+    if (!_hasUnsavedChanges) {
+      _popAfterFrame();
+      return;
+    }
+
+    final action = await _confirmLeave();
+    if (!mounted || action == null) return;
+
+    if (action == _LeaveAction.save) {
+      _saveNote();
+    } else {
+      _popAfterFrame();
+    }
+  }
+
   void _saveNote() {
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
     final tagsString = _tagsController.text.trim();
 
-    // Jangan simpan jika keduanya kosong
-    if (title.isEmpty && content.isEmpty) {
-      Navigator.pop(context);
+    // Jangan buat catatan baru jika judul & isi sama-sama kosong.
+    // Untuk catatan yang sudah ada, tetap boleh disimpan kosong (mis. dikosongkan).
+    if (widget.note == null && title.isEmpty && content.isEmpty) {
+      _popAfterFrame();
       return;
     }
 
@@ -71,7 +139,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     );
 
     context.read<NoteBloc>().add(SaveNoteEvent(newNote));
-    Navigator.pop(context);
+    _popAfterFrame();
   }
 
   void _openAiAssistant() {
@@ -176,8 +244,14 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
+    return PopScope(
+      canPop: _canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handlePop();
+      },
+      child: Scaffold(
+        appBar: AppBar(
         title: Text(widget.note == null ? 'Catatan Baru' : 'Edit Catatan'),
         actions: [
           // Tombol Pin
@@ -276,9 +350,12 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     ),
                   ),
-                  Text(
-                    '${_contentController.text.length} karakter',
-                    style: theme.textTheme.labelSmall?.copyWith(color: theme.disabledColor),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _contentController,
+                    builder: (context, value, child) => Text(
+                      '${value.text.length} karakter',
+                      style: theme.textTheme.labelSmall?.copyWith(color: theme.disabledColor),
+                    ),
                   ),
                 ],
               ),
@@ -286,6 +363,9 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
           ),
         ],
       ),
+      ),
     );
   }
 }
+
+enum _LeaveAction { save, discard }

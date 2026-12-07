@@ -28,15 +28,22 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
   /// terlambat tidak menimpa state AI yang lebih baru.
   int _aiRequestId = 0;
 
+  /// Filter pencarian aktif. Disimpan agar daftar hasil filter tidak hilang
+  /// setelah operasi simpan/hapus/pin.
+  String _searchQuery = '';
+  String? _searchTag;
+
   // --- CRUD HANDLERS ---
   Future<void> _onLoadNotes(LoadNotesEvent event, Emitter<NoteState> emit) async {
     emit(state.copyWith(status: NoteStatus.loading, clearMessages: true));
     try {
       final notes = await repository.getNotes();
+      final filteredNotes =
+          await repository.searchNotes(_searchQuery, tag: _searchTag);
       emit(state.copyWith(
         status: NoteStatus.success,
         notes: notes,
-        filteredNotes: notes,
+        filteredNotes: filteredNotes,
       ));
     } catch (e) {
       emit(state.copyWith(
@@ -57,10 +64,12 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
     try {
       await repository.saveNote(event.note);
       final notes = await repository.getNotes();
+      final filteredNotes =
+          await repository.searchNotes(_searchQuery, tag: _searchTag);
       emit(state.copyWith(
         status: NoteStatus.success,
         notes: notes,
-        filteredNotes: notes,
+        filteredNotes: filteredNotes,
         successMessage: 'Catatan berhasil disimpan!',
       ));
     } catch (e) {
@@ -75,10 +84,12 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
     try {
       await repository.deleteNote(event.id);
       final notes = await repository.getNotes();
+      final filteredNotes =
+          await repository.searchNotes(_searchQuery, tag: _searchTag);
       emit(state.copyWith(
         status: NoteStatus.success,
         notes: notes,
-        filteredNotes: notes,
+        filteredNotes: filteredNotes,
         successMessage: 'Catatan berhasil dihapus!',
       ));
     } catch (e) {
@@ -94,10 +105,12 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
       final updatedNote = event.note.copyWith(isPinned: !event.note.isPinned);
       await repository.saveNote(updatedNote);
       final notes = await repository.getNotes();
+      final filteredNotes =
+          await repository.searchNotes(_searchQuery, tag: _searchTag);
       emit(state.copyWith(
         status: NoteStatus.success,
         notes: notes,
-        filteredNotes: notes,
+        filteredNotes: filteredNotes,
       ));
     } catch (e) {
       emit(state.copyWith(errorMessage: 'Gagal mengubah status pin: $e'));
@@ -105,6 +118,8 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
   }
 
   Future<void> _onSearchNotes(SearchNotesEvent event, Emitter<NoteState> emit) async {
+    _searchQuery = event.query;
+    _searchTag = event.tag;
     try {
       final results = await repository.searchNotes(event.query, tag: event.tag);
       emit(state.copyWith(filteredNotes: results));
@@ -130,13 +145,16 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
 
   Future<void> _onExportFile(ExportFileEvent event, Emitter<NoteState> emit) async {
     try {
-      if (event.isPdf) {
-        await repository.exportToPdf(event.note);
-      } else {
-        await repository.exportToTxt(event.note);
-      }
+      final savedPath = event.isPdf
+          ? await repository.saveNoteAsPdf(event.note)
+          : await repository.saveNoteAsTxt(event.note);
+
+      // User membatalkan dialog simpan.
+      if (savedPath == null) return;
+
       emit(state.copyWith(
-        successMessage: 'Berhasil mengekspor file ${event.isPdf ? "PDF" : "TXT"} ke penyimpanan lokal!',
+        successMessage:
+            'File ${event.isPdf ? "PDF" : "TXT"} berhasil disimpan.',
       ));
     } catch (e) {
       emit(state.copyWith(errorMessage: 'Gagal mengekspor file: $e'));

@@ -25,7 +25,8 @@ class GeminiAiDataSourceImpl implements GeminiAiDataSource {
       // Mengatur temperatur rendah agar respons AI lebih analitis, fokus, dan konsisten
       generationConfig: GenerationConfig(
         temperature: 0.3,
-        maxOutputTokens: 1024,
+        // Cukup besar untuk merapikan catatan panjang tanpa terpotong.
+        maxOutputTokens: 8192,
       ),
     );
   }
