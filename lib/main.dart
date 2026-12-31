@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'core/constants/hive_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/tag_parser.dart';
 import 'features/notes/data/models/note_model.dart';
 import 'features/notes/presentation/bloc/note_bloc.dart';
 import 'features/notes/presentation/bloc/note_event.dart';
@@ -14,9 +14,6 @@ void main() async {
   // 1. Pastikan binding Flutter terinisialisasi
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 2. Muat file .env berisi API Key (letakkan di root project, jangan di-commit ke Git)
-  await dotenv.load(fileName: ".env");
-
   // 3. Inisialisasi Hive untuk Flutter
   await Hive.initFlutter();
 
@@ -25,6 +22,16 @@ void main() async {
 
   // 5. Buka Box untuk penyimpanan Notes
   await Hive.openBox<NoteModel>(HiveConstants.notesBox);
+
+  await Hive.openBox<String>(HiveConstants.settingsBox);
+
+  // Bersihkan tanda '#' pada tag catatan lama
+  final notes = Hive.box<NoteModel>(HiveConstants.notesBox);
+  for (final note in notes.values.toList()) {
+    if (note.tags.any((t) => t.startsWith('#'))) {
+      await notes.put(note.id, note.copyWith(tags: parseTags(note.tags.join(','))));
+    }
+  }
 
   // 6. Inisialisasi Dependency Injection (Service Locator get_it)
   await di.init();

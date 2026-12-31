@@ -31,7 +31,6 @@ Aplikasi catatan **offline-first** berbasis Flutter dengan integrasi AI (Google 
 | Local Database | `hive`, `hive_flutter` |
 | AI Integration | `google_generative_ai` (Gemini API) |
 | File I/O | `file_picker`, `path_provider`, `pdf`, `share_plus` |
-| Environment Config | `flutter_dotenv` |
 | Splash Screen | `flutter_native_splash` |
 | Utilities | `intl`, `uuid` |
 
@@ -72,15 +71,9 @@ cd ai_offline_notepad
 flutter pub get
 ```
 
-### 3. Setup API Key Gemini
+### 3. API Key Gemini
 
-Buat file `.env` di root project (sejajar dengan `pubspec.yaml`), isi dengan API key kamu dari [Google AI Studio](https://aistudio.google.com/):
-
-```env
-GEMINI_API_KEY=your_api_key_here
-```
-
-> ⚠️ File `.env` sudah masuk `.gitignore` — **jangan pernah commit API key asli ke repository.** Gunakan `.env.example` sebagai referensi format.
+Buat key di [Google AI Studio](https://aistudio.google.com/), lalu masukkan lewat ikon kunci di halaman utama aplikasi. Key disimpan di perangkat (tanpa enkripsi).
 
 ### 4. Generate Hive TypeAdapter (jika ada perubahan model)
 
@@ -111,15 +104,6 @@ flutter build apk --release --split-per-abi
 Hasil build ada di `build/app/outputs/flutter-apk/`.
 
 > ℹ️ Build di atas menggunakan signing key debug bawaan Flutter — cocok untuk penggunaan pribadi/testing. Untuk publish ke Google Play Store, diperlukan setup keystore & signing config terpisah.
-
----
-
-## 📁 Struktur Environment
-
-| File | Fungsi |
-|---|---|
-| `.env` | API key & konfigurasi sensitif (tidak di-commit) |
-| `.env.example` | Template `.env` tanpa key asli (aman di-commit) |
 
 ---
 

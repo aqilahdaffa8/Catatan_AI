@@ -15,9 +15,6 @@ dependencies:
   equatable: ^2.0.5
   get_it: ^7.6.8 # Service Locator / Dependency Injection
 
-  # Environment Variables
-  flutter_dotenv: ^5.2.1
-
   # Local Database (Offline-First)
   hive: ^2.2.3
   hive_flutter: ^1.1.0
@@ -53,7 +50,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - .env
     - assets/splash/
 
   # Silakan tambahkan bagian assets di bawah ini nanti jika kita membutuhkan aset grafis lokal

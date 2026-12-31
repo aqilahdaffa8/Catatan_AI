@@ -68,10 +68,14 @@ class HiveNoteDataSourceImpl implements HiveNoteDataSource {
   Future<List<NoteModel>> searchNotes(String query, {String? tag}) async {
     try {
       final allNotes = await getNotes();
+      final keyword = query.trim().toLowerCase();
+      final tagKeyword = keyword.replaceFirst(RegExp(r'^#+'), '');
       return allNotes.where((note) {
-        final matchesQuery = query.isEmpty ||
-            note.title.toLowerCase().contains(query.toLowerCase()) ||
-            note.content.toLowerCase().contains(query.toLowerCase());
+        final matchesQuery = keyword.isEmpty ||
+            note.title.toLowerCase().contains(keyword) ||
+            note.content.toLowerCase().contains(keyword) ||
+            (tagKeyword.isNotEmpty &&
+                note.tags.any((t) => t.toLowerCase().contains(tagKeyword)));
         
         final matchesTag = tag == null || tag.isEmpty || note.tags.contains(tag);
 

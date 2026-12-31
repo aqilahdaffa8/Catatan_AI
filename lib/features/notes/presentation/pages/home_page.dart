@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../data/models/note_model.dart';
 import '../bloc/note_bloc.dart';
 import '../bloc/note_event.dart';
@@ -50,6 +51,11 @@ class _HomePageState extends State<HomePage> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.key_outlined),
+            tooltip: 'API Key Gemini',
+            onPressed: _showApiKeyDialog,
+          ),
           // Tombol Import File (TXT / PDF)
           IconButton(
             icon: const Icon(Icons.file_upload_outlined),
@@ -174,6 +180,35 @@ class _HomePageState extends State<HomePage> {
         label: const Text('Catatan Baru'),
       ),
     );
+  }
+
+  Future<void> _showApiKeyDialog() async {
+    var input = AppConstants.geminiApiKey;
+    final key = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('API Key Gemini'),
+        content: TextFormField(
+          initialValue: input,
+          obscureText: true,
+          onChanged: (value) => input = value,
+          decoration: const InputDecoration(
+            hintText: 'Tempel key dari Google AI Studio',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, input),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (key != null) await AppConstants.saveGeminiApiKey(key);
   }
 
   Widget _buildEmptyState(ThemeData theme, bool isSearching) {

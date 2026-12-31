@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
+import '../../../../core/utils/tag_parser.dart';
 import '../../data/models/note_model.dart';
 import '../bloc/note_bloc.dart';
 import '../bloc/note_event.dart';
@@ -123,9 +124,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
       return;
     }
 
-    final tags = tagsString.isEmpty
-        ? <String>[]
-        : tagsString.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final tags = parseTags(tagsString);
 
     final now = DateTime.now();
     final newNote = NoteModel(
@@ -162,18 +161,33 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
       ),
       builder: (_) => AiAssistantModal(
         currentContent: _contentController.text,
-        onApplyResult: (result, isTitle) {
-          setState(() {
-            if (isTitle) {
-              _titleController.text = result;
-            } else {
-              // Jika bukan judul (rangkuman atau rapikan teks), sisipkan/gantikan isi editor
-              _contentController.text = result;
-            }
-          });
-        },
+        onApplyResult: _applyAiResult,
       ),
     );
+  }
+
+  void _applyAiResult(String result, AiApplyMode mode) {
+    final previous = _contentController.text;
+    switch (mode) {
+      case AiApplyMode.title:
+        _titleController.text = result;
+      case AiApplyMode.append:
+        _contentController.text = '${previous.trimRight()}\n\n$result';
+      case AiApplyMode.replace:
+        _contentController.text = result;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Isi catatan diganti.'),
+            showCloseIcon: true,
+            action: SnackBarAction(
+              label: 'Urungkan',
+              onPressed: () {
+                if (mounted) _contentController.text = previous;
+              },
+            ),
+          ),
+        );
+    }
   }
 
   /// Membuat NoteModel dari isi editor saat ini, sehingga export/share
@@ -183,13 +197,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     if (existing == null) return null;
 
     final tagsString = _tagsController.text.trim();
-    final tags = tagsString.isEmpty
-        ? <String>[]
-        : tagsString
-            .split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList();
+    final tags = parseTags(tagsString);
 
     return existing.copyWith(
       title: _titleController.text.trim(),

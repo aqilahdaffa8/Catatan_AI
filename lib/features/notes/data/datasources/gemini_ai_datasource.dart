@@ -16,12 +16,16 @@ abstract class GeminiAiDataSource {
 }
 
 class GeminiAiDataSourceImpl implements GeminiAiDataSource {
-  late final GenerativeModel _model;
-
-  GeminiAiDataSourceImpl() {
-    _model = GenerativeModel(
+  /// Dibuat setiap kali dipakai agar key yang baru disimpan langsung berlaku.
+  GenerativeModel _buildModel() {
+    final apiKey = AppConstants.geminiApiKey;
+    if (apiKey.isEmpty) {
+      throw Exception(
+          'API key Gemini belum diisi. Ketuk ikon kunci di halaman utama.');
+    }
+    return GenerativeModel(
       model: AppConstants.geminiModel,
-      apiKey: AppConstants.geminiApiKey,
+      apiKey: apiKey,
       // Mengatur temperatur rendah agar respons AI lebih analitis, fokus, dan konsisten
       generationConfig: GenerationConfig(
         temperature: 0.3,
@@ -143,10 +147,11 @@ Pertanyaan Pengguna: "$question"
     String prompt, {
     int maxRetries = 3,
   }) async {
+    final model = _buildModel();
     int attempt = 0;
     while (true) {
       try {
-        return await _model.generateContent([Content.text(prompt)]);
+        return await model.generateContent([Content.text(prompt)]);
       } catch (e) {
         final errString = e.toString().toLowerCase();
         final isOverloaded = errString.contains('503') ||
@@ -187,7 +192,7 @@ Pertanyaan Pengguna: "$question"
   String _handleError(Object error) {
     final errString = error.toString().toLowerCase();
     if (errString.contains('api_key') || errString.contains('invalid api key')) {
-      return 'API Key Gemini tidak valid atau belum dipasang di AppConstants.';
+      return 'API Key Gemini tidak valid atau salah. Periksa lewat ikon kunci.';
     } else if (errString.contains('socketexception') || errString.contains('network') || errString.contains('failed host lookup')) {
       return 'Tidak ada koneksi internet. Fitur AI membutuhkan koneksi internet aktif.';
     } else if (errString.contains('quota') || errString.contains('429')) {

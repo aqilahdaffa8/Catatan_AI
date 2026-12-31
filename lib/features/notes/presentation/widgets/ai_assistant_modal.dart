@@ -4,9 +4,11 @@ import '../bloc/note_bloc.dart';
 import '../bloc/note_event.dart';
 import '../bloc/note_state.dart';
 
+enum AiApplyMode { title, replace, append }
+
 class AiAssistantModal extends StatefulWidget {
   final String currentContent;
-  final Function(String result, bool isTitle) onApplyResult;
+  final void Function(String result, AiApplyMode mode) onApplyResult;
 
   const AiAssistantModal({
     super.key,
@@ -20,7 +22,7 @@ class AiAssistantModal extends StatefulWidget {
 
 class _AiAssistantModalState extends State<AiAssistantModal> {
   final TextEditingController _questionController = TextEditingController();
-  bool _isTitleAction = false;
+  AiApplyMode _mode = AiApplyMode.append;
 
   @override
   void dispose() {
@@ -96,7 +98,7 @@ class _AiAssistantModalState extends State<AiAssistantModal> {
                       icon: Icons.title,
                       label: 'Auto-Title',
                       onPressed: isLoading ? null : () {
-                        setState(() => _isTitleAction = true);
+                        setState(() => _mode = AiApplyMode.title);
                         context.read<NoteBloc>().add(TriggerAiTitleEvent(widget.currentContent));
                       },
                     ),
@@ -105,7 +107,7 @@ class _AiAssistantModalState extends State<AiAssistantModal> {
                       icon: Icons.summarize_outlined,
                       label: 'Rangkum Catatan',
                       onPressed: isLoading ? null : () {
-                        setState(() => _isTitleAction = false);
+                        setState(() => _mode = AiApplyMode.append);
                         context.read<NoteBloc>().add(TriggerAiSummarizeEvent(widget.currentContent));
                       },
                     ),
@@ -114,7 +116,7 @@ class _AiAssistantModalState extends State<AiAssistantModal> {
                       icon: Icons.auto_fix_high_outlined,
                       label: 'Rapikan Teks',
                       onPressed: isLoading ? null : () {
-                        setState(() => _isTitleAction = false);
+                        setState(() => _mode = AiApplyMode.replace);
                         context.read<NoteBloc>().add(TriggerAiPolishEvent(widget.currentContent));
                       },
                     ),
@@ -141,7 +143,7 @@ class _AiAssistantModalState extends State<AiAssistantModal> {
                     IconButton.filled(
                       onPressed: isLoading ? null : () {
                         if (_questionController.text.trim().isNotEmpty) {
-                          setState(() => _isTitleAction = false);
+                          setState(() => _mode = AiApplyMode.append);
                           context.read<NoteBloc>().add(
                             TriggerAiAskEvent(widget.currentContent, _questionController.text),
                           );
@@ -201,11 +203,15 @@ class _AiAssistantModalState extends State<AiAssistantModal> {
                   // Tombol Terapkan Hasil ke Editor
                   ElevatedButton.icon(
                     onPressed: () {
-                      widget.onApplyResult(state.aiResult!, _isTitleAction);
+                      widget.onApplyResult(state.aiResult!, _mode);
                       Navigator.pop(context);
                     },
                     icon: const Icon(Icons.check),
-                    label: Text(_isTitleAction ? 'Gunakan sebagai Judul' : 'Sisipkan ke Catatan'),
+                    label: Text(switch (_mode) {
+                      AiApplyMode.title => 'Gunakan sebagai Judul',
+                      AiApplyMode.replace => 'Ganti Isi Catatan',
+                      AiApplyMode.append => 'Sisipkan ke Catatan',
+                    }),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: theme.colorScheme.primary,
                       foregroundColor: theme.colorScheme.onPrimary,
