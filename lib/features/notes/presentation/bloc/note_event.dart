@@ -17,10 +17,11 @@ class ClearTransientStateEvent extends NoteEvent {}
 
 class SaveNoteEvent extends NoteEvent {
   final Note note;
-  const SaveNoteEvent(this.note);
+  final bool silent;
+  const SaveNoteEvent(this.note, {this.silent = false});
 
   @override
-  List<Object?> get props => [note];
+  List<Object?> get props => [note, silent];
 }
 
 class DeleteNoteEvent extends NoteEvent {

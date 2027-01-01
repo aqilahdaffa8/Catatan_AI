@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -10,22 +11,34 @@ import '../widgets/ai_assistant_modal.dart';
 class NoteEditorPage extends StatefulWidget {
   final Note? note;
   final Map<String, String>? importedData;
+  final Duration autoSaveDelay;
 
-  const NoteEditorPage({super.key, this.note, this.importedData});
+  const NoteEditorPage({
+    super.key,
+    this.note,
+    this.importedData,
+    this.autoSaveDelay = const Duration(milliseconds: 1200),
+  });
 
   @override
   State<NoteEditorPage> createState() => _NoteEditorPageState();
 }
 
-class _NoteEditorPageState extends State<NoteEditorPage> {
+class _NoteEditorPageState extends State<NoteEditorPage>
+    with WidgetsBindingObserver {
+  late final String _noteId;
+  late final DateTime _createdAt;
   late TextEditingController _titleController;
   late TextEditingController _contentController;
   late TextEditingController _tagsController;
-  late final String _initialTitle;
-  late final String _initialContent;
-  late final String _initialTags;
-  late final bool _initialPinned;
+  late String _initialTitle;
+  late String _initialContent;
+  late String _initialTags;
+  late bool _initialPinned;
   bool _isPinned = false;
+  bool _autoSaved = false;
+  Note? _savedNote;
+  Timer? _autoSaveTimer;
 
   /// Menjadi true setelah user memilih keluar/simpan, agar PopScope
   /// mengizinkan navigasi pop berikutnya.
@@ -34,6 +47,13 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    final now = DateTime.now();
+    _noteId = widget.note?.id ?? const Uuid().v4();
+    _createdAt = widget.note?.createdAt ?? now;
+    _savedNote = widget.note;
+
     // Gunakan data dari note yang ada, atau dari file yang diimpor, atau buat baru
     final initialTitle = widget.note?.title ?? widget.importedData?['title'] ?? '';
     final initialContent = widget.note?.content ?? widget.importedData?['content'] ?? '';
@@ -48,14 +68,32 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     _initialContent = initialContent;
     _initialTags = initialTags;
     _initialPinned = _isPinned;
+
+    _titleController.addListener(_scheduleAutoSave);
+    _contentController.addListener(_scheduleAutoSave);
+    _tagsController.addListener(_scheduleAutoSave);
   }
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _titleController.removeListener(_scheduleAutoSave);
+    _contentController.removeListener(_scheduleAutoSave);
+    _tagsController.removeListener(_scheduleAutoSave);
     _titleController.dispose();
     _contentController.dispose();
     _tagsController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _autoSave();
+    }
   }
 
   bool get _hasUnsavedChanges =>
@@ -63,6 +101,43 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
       _contentController.text.trim() != _initialContent.trim() ||
       _tagsController.text.trim() != _initialTags.trim() ||
       _isPinned != _initialPinned;
+
+  bool get _isEmptyNote =>
+      _titleController.text.trim().isEmpty &&
+      _contentController.text.trim().isEmpty;
+
+  void _scheduleAutoSave() {
+    if (!mounted) return;
+    _autoSaveTimer?.cancel();
+    if (!_hasUnsavedChanges || _isEmptyNote) return;
+    _autoSaveTimer = Timer(widget.autoSaveDelay, _autoSave);
+  }
+
+  void _autoSave() {
+    _autoSaveTimer?.cancel();
+    if (!mounted || !_hasUnsavedChanges || _isEmptyNote) return;
+
+    final title = _titleController.text.trim();
+    final content = _contentController.text.trim();
+    final tags = parseTags(_tagsController.text.trim());
+    final note = Note(
+      id: _noteId,
+      title: title,
+      content: content,
+      createdAt: _createdAt,
+      updatedAt: DateTime.now(),
+      tags: tags,
+      isPinned: _isPinned,
+    );
+
+    context.read<NoteBloc>().add(SaveNoteEvent(note, silent: true));
+    _savedNote = note;
+    _initialTitle = title;
+    _initialContent = content;
+    _initialTags = _tagsController.text.trim();
+    _initialPinned = _isPinned;
+    setState(() => _autoSaved = true);
+  }
 
   void _popAfterFrame() {
     if (!mounted) return;
@@ -113,30 +188,31 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
   }
 
   void _saveNote() {
+    _autoSaveTimer?.cancel();
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
     final tagsString = _tagsController.text.trim();
 
     // Jangan buat catatan baru jika judul & isi sama-sama kosong.
     // Untuk catatan yang sudah ada, tetap boleh disimpan kosong (mis. dikosongkan).
-    if (widget.note == null && title.isEmpty && content.isEmpty) {
+    if (_savedNote == null && title.isEmpty && content.isEmpty) {
       _popAfterFrame();
       return;
     }
 
     final tags = parseTags(tagsString);
 
-    final now = DateTime.now();
     final newNote = Note(
-      id: widget.note?.id ?? const Uuid().v4(),
+      id: _noteId,
       title: title,
       content: content,
-      createdAt: widget.note?.createdAt ?? now,
-      updatedAt: now,
+      createdAt: _createdAt,
+      updatedAt: DateTime.now(),
       tags: tags,
       isPinned: _isPinned,
     );
 
+    _savedNote = newNote;
     context.read<NoteBloc>().add(SaveNoteEvent(newNote));
     _popAfterFrame();
   }
@@ -193,7 +269,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
   /// Membuat Note dari isi editor saat ini, sehingga export/share
   /// selalu memakai data terbaru meskipun catatan belum disimpan.
   Note? _buildNoteFromEditor() {
-    final existing = widget.note;
+    final existing = _savedNote;
     if (existing == null) return null;
 
     final tagsString = _tagsController.text.trim();
@@ -267,10 +343,13 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
             icon: Icon(_isPinned ? Icons.push_pin : Icons.push_pin_outlined),
             color: _isPinned ? theme.colorScheme.primary : null,
             tooltip: _isPinned ? 'Lepas Pin' : 'Pin Catatan',
-            onPressed: () => setState(() => _isPinned = !_isPinned),
+            onPressed: () {
+              setState(() => _isPinned = !_isPinned);
+              _scheduleAutoSave();
+            },
           ),
           // Tombol Export (Muncul jika catatan sudah pernah disimpan)
-          if (widget.note != null)
+          if (_savedNote != null)
             IconButton(
               icon: const Icon(Icons.file_download_outlined),
               tooltip: 'Export File (PDF/TXT)',
@@ -358,12 +437,26 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     ),
                   ),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _contentController,
-                    builder: (context, value, child) => Text(
-                      '${value.text.length} karakter',
-                      style: theme.textTheme.labelSmall?.copyWith(color: theme.disabledColor),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _contentController,
+                        builder: (context, value, child) => Text(
+                          '${value.text.length} karakter',
+                          style: theme.textTheme.labelSmall?.copyWith(color: theme.disabledColor),
+                        ),
+                      ),
+                      if (_autoSaved)
+                        Text(
+                          'Tersimpan otomatis',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontSize: 10,
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),

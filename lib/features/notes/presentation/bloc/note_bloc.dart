@@ -70,7 +70,7 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
         status: NoteStatus.success,
         notes: notes,
         filteredNotes: filteredNotes,
-        successMessage: 'Catatan berhasil disimpan!',
+        successMessage: event.silent ? null : 'Catatan berhasil disimpan!',
       ));
     } catch (e) {
       emit(state.copyWith(
