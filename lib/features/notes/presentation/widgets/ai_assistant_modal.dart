@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../bloc/note_bloc.dart';
 import '../bloc/note_event.dart';
 import '../bloc/note_state.dart';
@@ -41,21 +42,11 @@ class _AiAssistantModalState extends State<AiAssistantModal> {
         right: 16,
         top: 16,
       ),
-      child: BlocConsumer<NoteBloc, NoteState>(
-        listenWhen: (previous, current) => previous.aiStatus != current.aiStatus,
-        listener: (context, state) {
-          if (state.aiStatus == AiStatus.error && state.aiErrorMessage != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.aiErrorMessage!),
-                backgroundColor: theme.colorScheme.error,
-              ),
-            );
-          }
-        },
+      child: BlocBuilder<NoteBloc, NoteState>(
         builder: (context, state) {
           final isLoading = state.aiStatus == AiStatus.loading;
           final hasResult = state.aiStatus == AiStatus.success && state.aiResult != null;
+          final hasError = state.aiStatus == AiStatus.error && state.aiErrorMessage != null;
 
           return SingleChildScrollView(
             child: Column(
@@ -171,6 +162,38 @@ class _AiAssistantModalState extends State<AiAssistantModal> {
                     ),
                   ),
 
+                // Area Pesan Error AI (tampil langsung di dalam bottom sheet)
+                if (hasError && !isLoading)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: theme.colorScheme.error.withOpacity(0.4),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          color: theme.colorScheme.error,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SelectableText(
+                            state.aiErrorMessage!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
                 // Area Hasil Output AI
                 if (hasResult && !isLoading) ...[
                   Container(
@@ -191,9 +214,13 @@ class _AiAssistantModalState extends State<AiAssistantModal> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          state.aiResult!,
-                          style: theme.textTheme.bodyMedium,
+                        MarkdownBody(
+                          data: state.aiResult!,
+                          selectable: true,
+                          styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                            p: theme.textTheme.bodyMedium,
+                            listBullet: theme.textTheme.bodyMedium,
+                          ),
                         ),
                       ],
                     ),

@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../../data/models/note_model.dart';
+import '../../domain/entities/note.dart';
 
 abstract class NoteEvent extends Equatable {
   const NoteEvent();
@@ -16,7 +16,7 @@ class LoadNotesEvent extends NoteEvent {}
 class ClearTransientStateEvent extends NoteEvent {}
 
 class SaveNoteEvent extends NoteEvent {
-  final NoteModel note;
+  final Note note;
   const SaveNoteEvent(this.note);
 
   @override
@@ -32,7 +32,7 @@ class DeleteNoteEvent extends NoteEvent {
 }
 
 class TogglePinNoteEvent extends NoteEvent {
-  final NoteModel note;
+  final Note note;
   const TogglePinNoteEvent(this.note);
 
   @override
@@ -52,7 +52,7 @@ class SearchNotesEvent extends NoteEvent {
 class ImportFileEvent extends NoteEvent {}
 
 class ExportFileEvent extends NoteEvent {
-  final NoteModel note;
+  final Note note;
   final bool isPdf; // true = PDF, false = TXT
   const ExportFileEvent(this.note, {required this.isPdf});
 
@@ -61,7 +61,7 @@ class ExportFileEvent extends NoteEvent {
 }
 
 class ShareNoteEvent extends NoteEvent {
-  final NoteModel note;
+  final Note note;
   final bool asFile;
   final bool isPdf;
   const ShareNoteEvent(this.note, {this.asFile = false, this.isPdf = false});

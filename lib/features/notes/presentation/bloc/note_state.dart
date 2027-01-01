@@ -1,13 +1,13 @@
 import 'package:equatable/equatable.dart';
-import '../../data/models/note_model.dart';
+import '../../domain/entities/note.dart';
 
 enum NoteStatus { initial, loading, success, error }
 enum AiStatus { idle, loading, success, error }
 
 class NoteState extends Equatable {
   final NoteStatus status;
-  final List<NoteModel> notes;
-  final List<NoteModel> filteredNotes;
+  final List<Note> notes;
+  final List<Note> filteredNotes;
   final String? errorMessage;
   final String? successMessage;
   
@@ -33,8 +33,8 @@ class NoteState extends Equatable {
 
   NoteState copyWith({
     NoteStatus? status,
-    List<NoteModel>? notes,
-    List<NoteModel>? filteredNotes,
+    List<Note>? notes,
+    List<Note>? filteredNotes,
     String? errorMessage,
     String? successMessage,
     AiStatus? aiStatus,

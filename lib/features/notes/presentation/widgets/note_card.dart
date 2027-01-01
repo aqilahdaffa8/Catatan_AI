@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../data/models/note_model.dart';
+import '../../domain/entities/note.dart';
 
 class NoteCard extends StatelessWidget {
-  final NoteModel note;
+  final Note note;
   final VoidCallback onTap;
   final VoidCallback onPinToggle;
   final VoidCallback onDelete;

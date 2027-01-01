@@ -189,7 +189,7 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
 
   Future<void> _onTriggerAiTitle(TriggerAiTitleEvent event, Emitter<NoteState> emit) async {
     final requestId = ++_aiRequestId;
-    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
+    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true, clearAiError: true));
     try {
       final title = await repository.generateAiTitle(event.content);
       if (requestId != _aiRequestId) return;
@@ -202,7 +202,7 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
 
   Future<void> _onTriggerAiSummarize(TriggerAiSummarizeEvent event, Emitter<NoteState> emit) async {
     final requestId = ++_aiRequestId;
-    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
+    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true, clearAiError: true));
     try {
       final summary = await repository.summarizeAiNote(event.content);
       if (requestId != _aiRequestId) return;
@@ -215,7 +215,7 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
 
   Future<void> _onTriggerAiPolish(TriggerAiPolishEvent event, Emitter<NoteState> emit) async {
     final requestId = ++_aiRequestId;
-    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
+    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true, clearAiError: true));
     try {
       final polishedText = await repository.polishAiText(event.content);
       if (requestId != _aiRequestId) return;
@@ -228,7 +228,7 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
 
   Future<void> _onTriggerAiAsk(TriggerAiAskEvent event, Emitter<NoteState> emit) async {
     final requestId = ++_aiRequestId;
-    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true));
+    emit(state.copyWith(aiStatus: AiStatus.loading, clearAiResult: true, clearAiError: true));
     try {
       final answer = await repository.askAiQuestion(event.content, event.question);
       if (requestId != _aiRequestId) return;

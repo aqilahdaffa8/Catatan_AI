@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -39,8 +40,30 @@ class LocalFileDataSourceImpl implements LocalFileDataSource {
   /// Inisialisasi PDFium cukup sekali, saat PDF pertama kali diimpor.
   static Future<void>? _pdfrxInit;
 
+  /// Cache tema font TTF untuk ekspor PDF agar tidak memuat ulang aset.
+  static Future<pw.ThemeData>? _pdfTheme;
+
   Future<void> _ensurePdfrxInitialized() =>
       _pdfrxInit ??= pdfrx.pdfrxFlutterInitialize();
+
+  Future<pw.ThemeData> _loadPdfTheme() {
+    return _pdfTheme ??= () async {
+      final results = await Future.wait([
+        rootBundle.load('assets/fonts/NotoSans-Regular.ttf'),
+        rootBundle.load('assets/fonts/NotoSans-Bold.ttf'),
+        rootBundle.load('assets/fonts/NotoSans-Italic.ttf'),
+        rootBundle.load('assets/fonts/NotoSans-BoldItalic.ttf'),
+        rootBundle.load('assets/fonts/DejaVuSans.ttf'),
+      ]);
+      return pw.ThemeData.withFont(
+        base: pw.Font.ttf(results[0]),
+        bold: pw.Font.ttf(results[1]),
+        italic: pw.Font.ttf(results[2]),
+        boldItalic: pw.Font.ttf(results[3]),
+        fontFallback: [pw.Font.ttf(results[4])],
+      );
+    }();
+  }
 
   @override
   Future<Map<String, String>?> importFile() async {
@@ -195,11 +218,13 @@ $tagsString
 
   Future<Uint8List> _buildPdfBytes(NoteModel note) async {
     final doc = pw.Document();
+    final pdfTheme = await _loadPdfTheme();
     final formattedDate = DateFormat('dd MMMM yyyy, HH:mm').format(note.updatedAt);
 
     // Desain tata letak PDF profesional menggunakan pdf/widgets
     doc.addPage(
       pw.MultiPage(
+        theme: pdfTheme,
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         build: (pw.Context context) {

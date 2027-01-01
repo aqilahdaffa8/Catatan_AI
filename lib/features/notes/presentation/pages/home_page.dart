@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_constants.dart';
-import '../../data/models/note_model.dart';
+import '../../domain/entities/note.dart';
 import '../bloc/note_bloc.dart';
 import '../bloc/note_event.dart';
 import '../bloc/note_state.dart';
@@ -28,7 +28,7 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  void _navigateToEditor([NoteModel? note, Map<String, String>? importedData]) {
+  void _navigateToEditor([Note? note, Map<String, String>? importedData]) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -244,7 +244,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void _showDeleteConfirmDialog(BuildContext context, NoteModel note) {
+  void _showDeleteConfirmDialog(BuildContext context, Note note) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -268,7 +268,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void _showShareBottomSheet(BuildContext context, NoteModel note) {
+  void _showShareBottomSheet(BuildContext context, Note note) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(

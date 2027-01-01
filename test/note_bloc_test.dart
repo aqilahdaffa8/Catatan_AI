@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:ai_offline_notepad/features/notes/data/models/note_model.dart';
+import 'package:ai_offline_notepad/features/notes/domain/entities/note.dart';
 import 'package:ai_offline_notepad/features/notes/domain/repositories/note_repository.dart';
 import 'package:ai_offline_notepad/features/notes/presentation/bloc/note_bloc.dart';
 import 'package:ai_offline_notepad/features/notes/presentation/bloc/note_event.dart';
 import 'package:ai_offline_notepad/features/notes/presentation/bloc/note_state.dart';
 
 class _FakeNoteRepository implements NoteRepository {
-  final List<NoteModel> notes = [];
+  final List<Note> notes = [];
 
   @override
-  Future<List<NoteModel>> getNotes() async {
-    final result = List<NoteModel>.from(notes);
+  Future<List<Note>> getNotes() async {
+    final result = List<Note>.from(notes);
     result.sort((a, b) {
       if (a.isPinned && !b.isPinned) return -1;
       if (!a.isPinned && b.isPinned) return 1;
@@ -21,7 +21,7 @@ class _FakeNoteRepository implements NoteRepository {
   }
 
   @override
-  Future<List<NoteModel>> searchNotes(String query, {String? tag}) async {
+  Future<List<Note>> searchNotes(String query, {String? tag}) async {
     final all = await getNotes();
     return all.where((note) {
       final matchesQuery = query.isEmpty ||
@@ -34,7 +34,7 @@ class _FakeNoteRepository implements NoteRepository {
   }
 
   @override
-  Future<void> saveNote(NoteModel note) async {
+  Future<void> saveNote(Note note) async {
     final index = notes.indexWhere((n) => n.id == note.id);
     if (index == -1) {
       notes.add(note);
@@ -53,14 +53,14 @@ class _FakeNoteRepository implements NoteRepository {
       throw UnimplementedError('${invocation.memberName} belum dipakai di test.');
 }
 
-NoteModel _note(
+Note _note(
   String id,
   String title, {
   String content = '',
   bool pinned = false,
   int updatedHour = 0,
 }) {
-  return NoteModel(
+  return Note(
     id: id,
     title: title,
     content: content,

@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../domain/entities/note.dart';
 import '../../domain/repositories/note_repository.dart';
 import '../datasources/gemini_ai_datasource.dart';
 import '../datasources/hive_note_datasource.dart';
@@ -17,43 +18,56 @@ class NoteRepositoryImpl implements NoteRepository {
   });
 
   @override
-  Future<List<NoteModel>> getNotes() => hiveDataSource.getNotes();
+  Future<List<Note>> getNotes() async {
+    final models = await hiveDataSource.getNotes();
+    return models.map((m) => m.toEntity()).toList();
+  }
 
   @override
-  Future<NoteModel> getNoteById(String id) => hiveDataSource.getNoteById(id);
+  Future<Note> getNoteById(String id) async {
+    final model = await hiveDataSource.getNoteById(id);
+    return model.toEntity();
+  }
 
   @override
-  Future<void> saveNote(NoteModel note) => hiveDataSource.saveNote(note);
+  Future<void> saveNote(Note note) =>
+      hiveDataSource.saveNote(NoteModel.fromEntity(note));
 
   @override
   Future<void> deleteNote(String id) => hiveDataSource.deleteNote(id);
 
   @override
-  Future<List<NoteModel>> searchNotes(String query, {String? tag}) =>
-      hiveDataSource.searchNotes(query, tag: tag);
+  Future<List<Note>> searchNotes(String query, {String? tag}) async {
+    final models = await hiveDataSource.searchNotes(query, tag: tag);
+    return models.map((m) => m.toEntity()).toList();
+  }
 
   @override
   Future<Map<String, String>?> importFile() => fileDataSource.importFile();
 
   @override
-  Future<File> exportToTxt(NoteModel note) => fileDataSource.exportToTxt(note);
+  Future<File> exportToTxt(Note note) =>
+      fileDataSource.exportToTxt(NoteModel.fromEntity(note));
 
   @override
-  Future<File> exportToPdf(NoteModel note) => fileDataSource.exportToPdf(note);
+  Future<File> exportToPdf(Note note) =>
+      fileDataSource.exportToPdf(NoteModel.fromEntity(note));
 
   @override
-  Future<String?> saveNoteAsTxt(NoteModel note) =>
-      fileDataSource.saveNoteAsTxt(note);
+  Future<String?> saveNoteAsTxt(Note note) =>
+      fileDataSource.saveNoteAsTxt(NoteModel.fromEntity(note));
 
   @override
-  Future<String?> saveNoteAsPdf(NoteModel note) =>
-      fileDataSource.saveNoteAsPdf(note);
+  Future<String?> saveNoteAsPdf(Note note) =>
+      fileDataSource.saveNoteAsPdf(NoteModel.fromEntity(note));
 
   @override
-  Future<void> shareFile(File file, String title) => fileDataSource.shareNoteFile(file, title);
+  Future<void> shareFile(File file, String title) =>
+      fileDataSource.shareNoteFile(file, title);
 
   @override
-  Future<void> shareText(NoteModel note) => fileDataSource.shareNoteText(note);
+  Future<void> shareText(Note note) =>
+      fileDataSource.shareNoteText(NoteModel.fromEntity(note));
 
   @override
   Future<String> generateAiTitle(String content) => aiDataSource.generateTitle(content);

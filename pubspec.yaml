@@ -23,6 +23,9 @@ dependencies:
   # AI Integration
   google_generative_ai: ^0.4.3
 
+  # Markdown Rendering
+  flutter_markdown_plus: ^2.0.2
+
   # File I/O, PDF & Sharing
   file_picker: ^10.3.4
   pdf: ^3.10.8
@@ -51,6 +54,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/splash/
+    - assets/fonts/
 
   # Silakan tambahkan bagian assets di bawah ini nanti jika kita membutuhkan aset grafis lokal
   # assets:

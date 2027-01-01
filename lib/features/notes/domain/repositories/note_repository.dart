@@ -1,22 +1,22 @@
 import 'dart:io';
-import '../../data/models/note_model.dart';
+import '../entities/note.dart';
 
 abstract class NoteRepository {
   // Database (Hive)
-  Future<List<NoteModel>> getNotes();
-  Future<NoteModel> getNoteById(String id);
-  Future<void> saveNote(NoteModel note);
+  Future<List<Note>> getNotes();
+  Future<Note> getNoteById(String id);
+  Future<void> saveNote(Note note);
   Future<void> deleteNote(String id);
-  Future<List<NoteModel>> searchNotes(String query, {String? tag});
+  Future<List<Note>> searchNotes(String query, {String? tag});
 
   // File I/O & Share
   Future<Map<String, String>?> importFile();
-  Future<File> exportToTxt(NoteModel note);
-  Future<File> exportToPdf(NoteModel note);
-  Future<String?> saveNoteAsTxt(NoteModel note);
-  Future<String?> saveNoteAsPdf(NoteModel note);
+  Future<File> exportToTxt(Note note);
+  Future<File> exportToPdf(Note note);
+  Future<String?> saveNoteAsTxt(Note note);
+  Future<String?> saveNoteAsPdf(Note note);
   Future<void> shareFile(File file, String title);
-  Future<void> shareText(NoteModel note);
+  Future<void> shareText(Note note);
 
   // Gemini AI
   Future<String> generateAiTitle(String content);

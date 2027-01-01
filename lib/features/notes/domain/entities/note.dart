@@ -19,6 +19,26 @@ class Note extends Equatable {
     this.isPinned = false,
   });
 
+  Note copyWith({
+    String? id,
+    String? title,
+    String? content,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    List<String>? tags,
+    bool? isPinned,
+  }) {
+    return Note(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      tags: tags ?? this.tags,
+      isPinned: isPinned ?? this.isPinned,
+    );
+  }
+
   @override
   List<Object?> get props => [
         id,

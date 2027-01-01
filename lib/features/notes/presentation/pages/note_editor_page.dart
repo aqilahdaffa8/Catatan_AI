@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/utils/tag_parser.dart';
-import '../../data/models/note_model.dart';
+import '../../domain/entities/note.dart';
 import '../bloc/note_bloc.dart';
 import '../bloc/note_event.dart';
 import '../widgets/ai_assistant_modal.dart';
 
 class NoteEditorPage extends StatefulWidget {
-  final NoteModel? note;
+  final Note? note;
   final Map<String, String>? importedData;
 
   const NoteEditorPage({super.key, this.note, this.importedData});
@@ -127,7 +127,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     final tags = parseTags(tagsString);
 
     final now = DateTime.now();
-    final newNote = NoteModel(
+    final newNote = Note(
       id: widget.note?.id ?? const Uuid().v4(),
       title: title,
       content: content,
@@ -190,9 +190,9 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     }
   }
 
-  /// Membuat NoteModel dari isi editor saat ini, sehingga export/share
+  /// Membuat Note dari isi editor saat ini, sehingga export/share
   /// selalu memakai data terbaru meskipun catatan belum disimpan.
-  NoteModel? _buildNoteFromEditor() {
+  Note? _buildNoteFromEditor() {
     final existing = widget.note;
     if (existing == null) return null;
 
