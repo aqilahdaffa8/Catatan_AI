@@ -71,6 +71,20 @@ class ShareNoteEvent extends NoteEvent {
   List<Object?> get props => [note, asFile, isPdf];
 }
 
+class BackupNotesEvent extends NoteEvent {}
+
+class RestoreNotesEvent extends NoteEvent {}
+
+class ResolveRestoreConflictsEvent extends NoteEvent {
+  final bool overwriteConflicts;
+  const ResolveRestoreConflictsEvent({required this.overwriteConflicts});
+
+  @override
+  List<Object?> get props => [overwriteConflicts];
+}
+
+class CancelRestoreConflictsEvent extends NoteEvent {}
+
 // --- AI EVENTS ---
 class TriggerAiTitleEvent extends NoteEvent {
   final String content;

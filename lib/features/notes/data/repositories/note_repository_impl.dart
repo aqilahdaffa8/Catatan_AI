@@ -70,6 +70,16 @@ class NoteRepositoryImpl implements NoteRepository {
       fileDataSource.shareNoteText(NoteModel.fromEntity(note));
 
   @override
+  Future<String?> backupNotesToJson(List<Note> notes) =>
+      fileDataSource.backupNotesToJson(notes.map(NoteModel.fromEntity).toList());
+
+  @override
+  Future<List<Note>?> pickBackupNotesFromJson() async {
+    final models = await fileDataSource.pickBackupNotesFromJson();
+    return models?.map((m) => m.toEntity()).toList();
+  }
+
+  @override
   Future<String> generateAiTitle(String content) => aiDataSource.generateTitle(content);
 
   @override

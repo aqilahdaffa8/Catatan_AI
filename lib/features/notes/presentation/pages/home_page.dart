@@ -21,6 +21,7 @@ class _HomePageState extends State<HomePage> {
   /// Data import yang sudah pernah ditangani, untuk mencegah navigasi ganda
   /// saat state lain (misal snackbar) ikut berubah.
   Map<String, String>? _handledImportedData;
+  bool _isShowingConflictDialog = false;
 
   @override
   void dispose() {
@@ -64,7 +65,28 @@ class _HomePageState extends State<HomePage> {
               context.read<NoteBloc>().add(ImportFileEvent());
             },
           ),
-          const SizedBox(width: 8),
+          // Menu Backup / Restore JSON
+          PopupMenuButton<String>(
+            tooltip: 'Backup & Restore',
+            onSelected: (value) {
+              if (value == 'backup') {
+                context.read<NoteBloc>().add(BackupNotesEvent());
+              } else if (value == 'restore') {
+                context.read<NoteBloc>().add(RestoreNotesEvent());
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'backup',
+                child: Text('Backup semua catatan (JSON)'),
+              ),
+              PopupMenuItem(
+                value: 'restore',
+                child: Text('Restore dari backup (JSON)'),
+              ),
+            ],
+          ),
+          const SizedBox(width: 4),
         ],
       ),
       body: BlocConsumer<NoteBloc, NoteState>(
@@ -97,6 +119,14 @@ class _HomePageState extends State<HomePage> {
             _handledImportedData = importedData;
             _navigateToEditor(null, importedData);
             handled = true;
+          }
+
+          // Tangani konfirmasi konflik restore
+          final conflicts = state.pendingRestoreConflicts;
+          if (conflicts != null &&
+              conflicts.isNotEmpty &&
+              !_isShowingConflictDialog) {
+            _showRestoreConflictDialog(conflicts.length);
           }
 
           // Bersihkan pesan & data import sekali pakai agar tidak
@@ -180,6 +210,44 @@ class _HomePageState extends State<HomePage> {
         label: const Text('Catatan Baru'),
       ),
     );
+  }
+
+  Future<void> _showRestoreConflictDialog(int conflictCount) async {
+    _isShowingConflictDialog = true;
+    final bloc = context.read<NoteBloc>();
+    final action = await showDialog<_RestoreAction>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Konflik Restore'),
+        content: Text(
+          '$conflictCount catatan di backup lebih lama daripada versi yang tersimpan di perangkat ini. '
+          'Apakah ingin menimpanya?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, _RestoreAction.cancel),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, _RestoreAction.skipConflicts),
+            child: const Text('Lewati yang lebih baru'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, _RestoreAction.overwriteAll),
+            child: const Text('Timpa semua'),
+          ),
+        ],
+      ),
+    );
+    _isShowingConflictDialog = false;
+
+    if (action == _RestoreAction.overwriteAll) {
+      bloc.add(const ResolveRestoreConflictsEvent(overwriteConflicts: true));
+    } else if (action == _RestoreAction.skipConflicts) {
+      bloc.add(const ResolveRestoreConflictsEvent(overwriteConflicts: false));
+    } else {
+      bloc.add(CancelRestoreConflictsEvent());
+    }
   }
 
   Future<void> _showApiKeyDialog() async {
@@ -308,3 +376,5 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
+
+enum _RestoreAction { cancel, skipConflicts, overwriteAll }

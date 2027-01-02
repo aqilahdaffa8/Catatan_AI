@@ -66,7 +66,7 @@ class _NoteEditorPageState extends State<NoteEditorPage>
 
     final document = documentFromNoteContent(
       plainText: initialContent,
-      contentDelta: widget.note?.contentDelta,
+      contentDelta: widget.note?.contentDelta ?? widget.importedData?['contentDelta'],
     );
     _quillController = QuillController(
       document: document,

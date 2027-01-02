@@ -9,6 +9,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart' as pdfrx;
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/utils/backup_codec.dart';
+import '../../../../core/utils/note_content_codec.dart';
+import '../../../../core/utils/pdf_delta_builder.dart';
 import '../models/note_model.dart';
 
 abstract class LocalFileDataSource {
@@ -34,6 +37,14 @@ abstract class LocalFileDataSource {
 
   /// Membagikan teks catatan secara langsung ke aplikasi lain
   Future<void> shareNoteText(NoteModel note);
+
+  /// Menyimpan backup seluruh catatan ke file JSON (tanpa API key).
+  /// Mengembalikan null jika user membatalkan.
+  Future<String?> backupNotesToJson(List<NoteModel> notes);
+
+  /// Memilih file JSON backup dan membaca daftar catatan di dalamnya.
+  /// Mengembalikan null jika user membatalkan.
+  Future<List<NoteModel>?> pickBackupNotesFromJson();
 }
 
 class LocalFileDataSourceImpl implements LocalFileDataSource {
@@ -107,6 +118,7 @@ class LocalFileDataSourceImpl implements LocalFileDataSource {
       return {
         'title': title,
         'content': content,
+        'contentDelta': encodeDocumentDelta(documentFromPlainText(content)),
       };
     } catch (e) {
       throw Exception('Gagal mengimpor file: $e');
@@ -199,6 +211,46 @@ class LocalFileDataSourceImpl implements LocalFileDataSource {
     }
   }
 
+  @override
+  Future<String?> backupNotesToJson(List<NoteModel> notes) async {
+    try {
+      final jsonText = encodeNotesBackup(notes);
+      final bytes = Uint8List.fromList(utf8.encode(jsonText));
+      final timestamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+      return await FilePicker.platform.saveFile(
+        dialogTitle: 'Simpan backup catatan (JSON)',
+        fileName: 'catatan_ai_backup_$timestamp.json',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: bytes,
+      );
+    } catch (e) {
+      throw Exception('Gagal membuat backup JSON: $e');
+    }
+  }
+
+  @override
+  Future<List<NoteModel>?> pickBackupNotesFromJson() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (result == null || result.files.isEmpty) return null;
+
+      final path = result.files.single.path;
+      if (path == null) {
+        throw Exception('File backup yang dipilih tidak memiliki path yang valid.');
+      }
+
+      final rawJson = await File(path).readAsString();
+      final notes = decodeNotesBackup(rawJson);
+      return notes.map(NoteModel.fromEntity).toList();
+    } catch (e) {
+      throw Exception('Gagal membaca file backup JSON: $e');
+    }
+  }
+
   // --- PDF GENERATION HELPERS ---
 
   String _buildTxtContent(NoteModel note) {
@@ -266,13 +318,10 @@ $tagsString
             pw.Divider(thickness: 1, color: PdfColors.grey400),
             pw.SizedBox(height: 16),
 
-            // Isi Catatan
-            pw.Paragraph(
-              text: note.content,
-              style: const pw.TextStyle(
-                fontSize: 12,
-                lineSpacing: 4,
-              ),
+            // Isi Catatan (mempertahankan format Delta)
+            ...buildPdfWidgetsFromNoteContent(
+              plainText: note.content,
+              contentDelta: note.contentDelta,
             ),
 
             // Footer Tags (Jika Ada)

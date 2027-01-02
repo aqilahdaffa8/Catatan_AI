@@ -17,6 +17,8 @@ abstract class NoteRepository {
   Future<String?> saveNoteAsPdf(Note note);
   Future<void> shareFile(File file, String title);
   Future<void> shareText(Note note);
+  Future<String?> backupNotesToJson(List<Note> notes);
+  Future<List<Note>?> pickBackupNotesFromJson();
 
   // Gemini AI
   Future<String> generateAiTitle(String content);

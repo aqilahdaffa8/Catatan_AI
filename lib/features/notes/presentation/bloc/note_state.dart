@@ -19,6 +19,10 @@ class NoteState extends Equatable {
   // State khusus untuk hasil import file
   final Map<String, String>? importedData;
 
+  // State khusus untuk konfirmasi restore jika ada catatan lokal lebih baru
+  final List<Note>? pendingRestoreNotes;
+  final List<Note>? pendingRestoreConflicts;
+
   const NoteState({
     this.status = NoteStatus.initial,
     this.notes = const [],
@@ -29,6 +33,8 @@ class NoteState extends Equatable {
     this.aiResult,
     this.aiErrorMessage,
     this.importedData,
+    this.pendingRestoreNotes,
+    this.pendingRestoreConflicts,
   });
 
   NoteState copyWith({
@@ -41,10 +47,13 @@ class NoteState extends Equatable {
     String? aiResult,
     String? aiErrorMessage,
     Map<String, String>? importedData,
+    List<Note>? pendingRestoreNotes,
+    List<Note>? pendingRestoreConflicts,
     bool clearMessages = false,
     bool clearAiResult = false,
     bool clearAiError = false,
     bool clearImportedData = false,
+    bool clearPendingRestore = false,
   }) {
     return NoteState(
       status: status ?? this.status,
@@ -58,6 +67,12 @@ class NoteState extends Equatable {
           ? null
           : (aiErrorMessage ?? this.aiErrorMessage),
       importedData: clearImportedData ? null : (importedData ?? this.importedData),
+      pendingRestoreNotes: clearPendingRestore
+          ? null
+          : (pendingRestoreNotes ?? this.pendingRestoreNotes),
+      pendingRestoreConflicts: clearPendingRestore
+          ? null
+          : (pendingRestoreConflicts ?? this.pendingRestoreConflicts),
     );
   }
 
@@ -72,5 +87,7 @@ class NoteState extends Equatable {
         aiResult,
         aiErrorMessage,
         importedData,
+        pendingRestoreNotes,
+        pendingRestoreConflicts,
       ];
 }

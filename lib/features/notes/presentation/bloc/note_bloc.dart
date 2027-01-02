@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/utils/backup_codec.dart';
 import '../../domain/repositories/note_repository.dart';
 import 'note_event.dart';
 import 'note_state.dart';
@@ -17,6 +18,10 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
     on<ImportFileEvent>(_onImportFile);
     on<ExportFileEvent>(_onExportFile);
     on<ShareNoteEvent>(_onShareNote);
+    on<BackupNotesEvent>(_onBackupNotes);
+    on<RestoreNotesEvent>(_onRestoreNotes);
+    on<ResolveRestoreConflictsEvent>(_onResolveRestoreConflicts);
+    on<CancelRestoreConflictsEvent>(_onCancelRestoreConflicts);
     on<ResetAiStateEvent>(_onResetAiState);
     on<TriggerAiTitleEvent>(_onTriggerAiTitle);
     on<TriggerAiSummarizeEvent>(_onTriggerAiSummarize);
@@ -174,6 +179,105 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
     } catch (e) {
       emit(state.copyWith(errorMessage: 'Gagal membagikan catatan: $e'));
     }
+  }
+
+  Future<void> _onBackupNotes(
+    BackupNotesEvent event,
+    Emitter<NoteState> emit,
+  ) async {
+    try {
+      final notes = await repository.getNotes();
+      if (notes.isEmpty) {
+        emit(state.copyWith(errorMessage: 'Belum ada catatan untuk di-backup.'));
+        return;
+      }
+      final savedPath = await repository.backupNotesToJson(notes);
+      if (savedPath == null) return; // User membatalkan dialog simpan.
+
+      emit(state.copyWith(
+        successMessage: 'Backup ${notes.length} catatan berhasil disimpan.',
+      ));
+    } catch (e) {
+      emit(state.copyWith(errorMessage: 'Gagal membuat backup: $e'));
+    }
+  }
+
+  Future<void> _onRestoreNotes(
+    RestoreNotesEvent event,
+    Emitter<NoteState> emit,
+  ) async {
+    try {
+      final incoming = await repository.pickBackupNotesFromJson();
+      if (incoming == null) return; // User membatalkan pilihan file.
+
+      final existing = await repository.getNotes();
+      final partition = partitionBackupConflicts(
+        existing: existing,
+        incoming: incoming,
+      );
+
+      if (partition.conflicts.isNotEmpty) {
+        emit(state.copyWith(
+          pendingRestoreNotes: partition.safeToApply,
+          pendingRestoreConflicts: partition.conflicts,
+        ));
+        return;
+      }
+
+      for (final note in partition.safeToApply) {
+        await repository.saveNote(note);
+      }
+      final notes = await repository.getNotes();
+      final filteredNotes =
+          await repository.searchNotes(_searchQuery, tag: _searchTag);
+      emit(state.copyWith(
+        status: NoteStatus.success,
+        notes: notes,
+        filteredNotes: filteredNotes,
+        clearPendingRestore: true,
+        successMessage:
+            'Restore selesai: ${partition.safeToApply.length} catatan dipulihkan.',
+      ));
+    } catch (e) {
+      emit(state.copyWith(errorMessage: 'Gagal me-restore backup: $e'));
+    }
+  }
+
+  Future<void> _onResolveRestoreConflicts(
+    ResolveRestoreConflictsEvent event,
+    Emitter<NoteState> emit,
+  ) async {
+    final safe = state.pendingRestoreNotes ?? const [];
+    final conflicts = state.pendingRestoreConflicts ?? const [];
+    final toApply = event.overwriteConflicts ? [...safe, ...conflicts] : safe;
+
+    try {
+      for (final note in toApply) {
+        await repository.saveNote(note);
+      }
+      final notes = await repository.getNotes();
+      final filteredNotes =
+          await repository.searchNotes(_searchQuery, tag: _searchTag);
+      emit(state.copyWith(
+        status: NoteStatus.success,
+        notes: notes,
+        filteredNotes: filteredNotes,
+        clearPendingRestore: true,
+        successMessage: 'Restore selesai: ${toApply.length} catatan dipulihkan.',
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        clearPendingRestore: true,
+        errorMessage: 'Gagal me-restore backup: $e',
+      ));
+    }
+  }
+
+  void _onCancelRestoreConflicts(
+    CancelRestoreConflictsEvent event,
+    Emitter<NoteState> emit,
+  ) {
+    emit(state.copyWith(clearPendingRestore: true));
   }
 
   // --- AI HANDLERS ---
