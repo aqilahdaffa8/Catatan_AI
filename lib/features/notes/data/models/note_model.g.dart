@@ -24,13 +24,14 @@ class NoteModelAdapter extends TypeAdapter<NoteModel> {
       updatedAt: fields[4] as DateTime,
       tags: (fields[5] as List).cast<String>(),
       isPinned: fields[6] as bool,
+      contentDelta: fields[7] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, NoteModel obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -44,7 +45,9 @@ class NoteModelAdapter extends TypeAdapter<NoteModel> {
       ..writeByte(5)
       ..write(obj.tags)
       ..writeByte(6)
-      ..write(obj.isPinned);
+      ..write(obj.isPinned)
+      ..writeByte(7)
+      ..write(obj.contentDelta);
   }
 
   @override

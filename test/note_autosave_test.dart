@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ai_offline_notepad/features/notes/domain/entities/note.dart';
@@ -35,6 +37,13 @@ class _InMemoryNoteRepository implements NoteRepository {
 
 Widget _wrapEditor(NoteBloc bloc, {Duration delay = const Duration(milliseconds: 50)}) {
   return MaterialApp(
+    localizationsDelegates: const [
+      GlobalMaterialLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      FlutterQuillLocalizations.delegate,
+    ],
+    supportedLocales: FlutterQuillLocalizations.supportedLocales,
     home: BlocProvider.value(
       value: bloc,
       child: NoteEditorPage(autoSaveDelay: delay),

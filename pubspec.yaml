@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   # State Management & Architecture
   flutter_bloc: ^8.1.4
@@ -25,6 +27,9 @@ dependencies:
 
   # Markdown Rendering
   flutter_markdown_plus: ^2.0.2
+
+  # Rich Text Editor
+  flutter_quill: ^11.6.0
 
   # File I/O, PDF & Sharing
   file_picker: ^10.3.4
